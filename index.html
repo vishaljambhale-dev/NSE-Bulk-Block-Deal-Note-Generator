@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#128C7E">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="NSE Deals">
+  <title>NSE Deal Note Generator</title>
+  <link rel="manifest" href="./manifest.json">
+  <link rel="apple-touch-icon" href="./icon-192.png">
+  <style>
+    :root {
+      --primary: #128C7E;
+      --whatsapp: #25D366;
+      --whatsapp-dark: #1da851;
+      --bg: #f4f6f8;
+      --card: #ffffff;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --border: #d1d5db;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      margin: 0;
+      padding: 16px;
+      padding-bottom: calc(24px + env(safe-area-inset-bottom));
+      background-color: var(--bg);
+      color: var(--text);
+      line-height: 1.4;
+    }
+
+    .container {
+      max-width: 600px;
+      margin: 0 auto;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 16px;
+    }
+
+    h1 {
+      font-size: 1.35rem;
+      margin: 0 0 4px;
+      color: var(--primary);
+    }
+
+    .subtitle {
+      font-size: 0.875rem;
+      color: var(--muted);
+      margin: 0;
+    }
+
+    .card {
+      background: var(--card);
+      padding: 18px;
+      border-radius: 12px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+      margin-bottom: 16px;
+    }
+
+    .field {
+      margin-bottom: 16px;
+    }
+
+    label {
+      display: block;
+      font-weight: 600;
+      font-size: 0.92rem;
+      margin-bottom: 6px;
+    }
+
+    input[type="file"] {
+      width: 100%;
+      padding: 10px;
+      border: 1px dashed var(--border);
+      border-radius: 8px;
+      background: #fafafa;
+      font-size: 0.9rem;
+    }
+
+    button {
+      width: 100%;
+      padding: 14px 18px;
+      border: none;
+      border-radius: 8px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 0.15s ease;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .btn-primary {
+      background-color: var(--primary);
+      color: #fff;
+    }
+    .btn-primary:active { background-color: #0d6e63; }
+
+    .btn-whatsapp {
+      background-color: var(--whatsapp);
+      color: #fff;
+    }
+    .btn-whatsapp:active { background-color: var(--whatsapp-dark); }
+
+    .btn-secondary {
+      background-color: #e5e7eb;
+      color: var(--text);
+      margin-top: 10px;
+    }
+    .btn-secondary:active { background-color: #d1d5db; }
+
+    .meta-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+
+    textarea {
+      width: 100%;
+      height: 320px;
+      padding: 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.85rem;
+      line-height: 1.45;
+      resize: vertical;
+      margin-bottom: 12px;
+      background: #fcfcfc;
+      color: var(--text);
+    }
+
+    .status {
+      text-align: center;
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--whatsapp-dark);
+      min-height: 22px;
+      margin-top: 8px;
+    }
+
+    .error {
+      color: #dc2626;
+      font-size: 0.88rem;
+      margin-top: 10px;
+      text-align: center;
+    }
+
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>NSE Deal Note Generator</h1>
+      <p class="subtitle">Offline-ready WhatsApp formatter for Bulk &amp; Block CSVs</p>
+    </header>
+
+    <div class="card" id="inputCard">
+      <div class="field">
+        <label for="blockFile">1. Block Deals CSV (optional)</label>
+        <input type="file" id="blockFile" accept=".csv,text/csv">
+      </div>
+
+      <div class="field">
+        <label for="bulkFile">2. Bulk Deals CSV (optional)</label>
+        <input type="file" id="bulkFile" accept=".csv,text/csv">
+      </div>
+
+      <button class="btn-primary" id="generateBtn">Generate WhatsApp Note</button>
+      <div id="errorMsg" class="error hidden"></div>
+    </div>
+
+    <div class="card hidden" id="outputCard">
+      <div class="meta-row">
+        <span id="summaryText">Ready</span>
+        <span id="savedTime"></span>
+      </div>
+      <textarea id="resultText" readonly></textarea>
+      <button class="btn-whatsapp" id="copyBtn">Copy for WhatsApp</button>
+      <div id="copyStatus" class="status"></div>
+      <button class="btn-secondary" id="resetBtn">Start Over / Upload New CSVs</button>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY_NOTE = 'nse_deals_last_note';
+    const STORAGE_KEY_META = 'nse_deals_last_meta';
+
+    const inputCard = document.getElementById('inputCard');
+    const outputCard = document.getElementById('outputCard');
+    const blockInput = document.getElementById('blockFile');
+    const bulkInput = document.getElementById('bulkFile');
+    const generateBtn = document.getElementById('generateBtn');
+    const copyBtn = document.getElementById('copyBtn');
+    const resetBtn = document.getElementById('resetBtn');
+    const resultText = document.getElementById('resultText');
+    const summaryText = document.getElementById('summaryText');
+    const savedTime = document.getElementById('savedTime');
+    const copyStatus = document.getElementById('copyStatus');
+    const errorMsg = document.getElementById('errorMsg');
+
+    // RFC-4180 compliant CSV parser (handles quoted commas & newlines)
+    function parseCSV(text) {
+      const cleanText = text.replace(/^\uFEFF/, ''); // Strip UTF-8 BOM if present
+      const rows = [];
+      let row = [];
+      let field = '';
+      let inQuotes = false;
+
+      for (let i = 0; i < cleanText.length; i++) {
+        const ch = cleanText[i];
+        const next = cleanText[i + 1];
+
+        if (inQuotes) {
+          if (ch === '"' && next === '"') {
+            field += '"';
+            i++;
+          } else if (ch === '"') {
+            inQuotes = false;
+          } else {
+            field += ch;
+          }
+        } else {
+          if (ch === '"') {
+            inQuotes = true;
+          } else if (ch === ',') {
+            row.push(field);
+            field = '';
+          } else if (ch === '\r' && next === '\n') {
+            row.push(field);
+            rows.push(row);
+            row = [];
+            field = '';
+            i++;
+          } else if (ch === '\n' || ch === '\r') {
+            row.push(field);
+            rows.push(row);
+            row = [];
+            field = '';
+          } else {
+            field += ch;
+          }
+        }
+      }
+
+      if (field.length > 0 || row.length > 0) {
+        row.push(field);
+        rows.push(row);
+      }
+
+      return rows.filter(r => r.some(cell => cell.trim() !== ''));
+    }
+
+    function formatSection(csvText, sectionTitle) {
+      const data = parseCSV(csvText);
+      if (data.length < 2) return { text: '', count: 0 };
+
+      const headers = data.shift().map(h => h.trim().toLowerCase());
+      const symCol = headers.findIndex(h => h.includes('symbol'));
+      const clientCol = headers.findIndex(h => h.includes('client name'));
+      const typeCol = headers.findIndex(h => h.includes('buy') || h.includes('sell'));
+      const qtyCol = headers.findIndex(h => h.includes('quantity'));
+      const priceCol = headers.findIndex(h => h.includes('price'));
+
+      if (symCol === -1 || clientCol === -1 || qtyCol === -1 || priceCol === -1) {
+        throw new Error(`Could not find expected NSE columns in ${sectionTitle} CSV.`);
+      }
+
+      const grouped = {};
+      let dealCount = 0;
+
+      data.forEach(row => {
+        const symbol = (row[symCol] || '').trim();
+        if (!symbol) return;
+        if (!grouped[symbol]) grouped[symbol] = [];
+        grouped[symbol].push(row);
+        dealCount++;
+      });
+
+      if (dealCount === 0) return { text: '', count: 0 };
+
+      let out = `*${sectionTitle}*\n\n`;
+      Object.keys(grouped).sort().forEach(symbol => {
+        out += `*${symbol}*\n`;
+        grouped[symbol].forEach(row => {
+          const client = (row[clientCol] || '').trim();
+          let action = typeCol !== -1 ? (row[typeCol] || '').trim().toUpperCase() : 'N/A';
+          if (action.includes('BUY')) action = 'BUY';
+          else if (action.includes('SELL')) action = 'SELL';
+
+          const qtyNum = Number((row[qtyCol] || '').replace(/,/g, '').trim());
+          const qtyFmt = Number.isFinite(qtyNum) ? qtyNum.toLocaleString('en-IN') : (row[qtyCol] || '').trim();
+
+          const priceNum = Number((row[priceCol] || '').replace(/,/g, '').trim());
+          const priceFmt = Number.isFinite(priceNum) ? priceNum.toFixed(2) : (row[priceCol] || '').trim();
+
+          out += `- ${client} (${action}) — ${qtyFmt} @ ₹${priceFmt}\n`;
+        });
+        out += '\n';
+      });
+
+      return { text: out, count: dealCount };
+    }
+
+    function readFile(file) {
+      return new Promise((resolve, reject) => {
+        if (!file) return resolve('');
+        const reader = new FileReader();
+        reader.onload = e => resolve(e.target.result);
+        reader.onerror = () => reject(new Error(`Failed to read ${file.name}`));
+        reader.readAsText(file);
+      });
+    }
+
+    function showError(msg) {
+      errorMsg.textContent = msg;
+      errorMsg.classList.remove('hidden');
+    }
+
+    function clearError() {
+      errorMsg.textContent = '';
+      errorMsg.classList.add('hidden');
+    }
+
+    function showOutput(note, meta) {
+      resultText.value = note;
+      summaryText.textContent = meta.summary;
+      savedTime.textContent = meta.time;
+      inputCard.classList.add('hidden');
+      outputCard.classList.remove('hidden');
+    }
+
+    generateBtn.addEventListener('click', async () => {
+      clearError();
+      const blockFile = blockInput.files[0];
+      const bulkFile = bulkInput.files[0];
+
+      if (!blockFile && !bulkFile) {
+        showError('Please select at least one CSV file.');
+        return;
+      }
+
+      try {
+        const [blockCsv, bulkCsv] = await Promise.all([readFile(blockFile), readFile(bulkFile)]);
+        const blockRes = blockCsv ? formatSection(blockCsv, 'Block Deals') : { text: '', count: 0 };
+        const bulkRes = bulkCsv ? formatSection(bulkCsv, 'Bulk Deals') : { text: '', count: 0 };
+
+        const finalNote = (blockRes.text + bulkRes.text).trim();
+        if (!finalNote) {
+          showError('No valid deal rows were found in the uploaded CSV(s).');
+          return;
+        }
+
+        const meta = {
+          summary: `${blockRes.count} Block · ${bulkRes.count} Bulk deals`,
+          time: new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })
+        };
+
+        localStorage.setItem(STORAGE_KEY_NOTE, finalNote);
+        localStorage.setItem(STORAGE_KEY_META, JSON.stringify(meta));
+
+        showOutput(finalNote, meta);
+      } catch (err) {
+        showError(err.message || 'Error processing CSV files.');
+      }
+    });
+
+    async function copyToClipboard(text) {
+      if (navigator.clipboard && window.isSecureContext) {
+        try {
+          await navigator.clipboard.writeText(text);
+          return true;
+        } catch (_) {
+          // Fall through to legacy mobile fallback
+        }
+      }
+
+      resultText.focus();
+      resultText.select();
+      resultText.setSelectionRange(0, text.length); // Required for iOS Safari
+      try {
+        return document.execCommand('copy');
+      } catch (_) {
+        return false;
+      }
+    }
+
+    copyBtn.addEventListener('click', async () => {
+      const ok = await copyToClipboard(resultText.value);
+      copyStatus.textContent = ok
+        ? 'Copied! Ready to paste into WhatsApp.'
+        : 'Select the text above and tap Copy manually.';
+      setTimeout(() => { copyStatus.textContent = ''; }, 2500);
+    });
+
+    resetBtn.addEventListener('click', () => {
+      localStorage.removeItem(STORAGE_KEY_NOTE);
+      localStorage.removeItem(STORAGE_KEY_META);
+      blockInput.value = '';
+      bulkInput.value = '';
+      copyStatus.textContent = '';
+      outputCard.classList.add('hidden');
+      inputCard.classList.remove('hidden');
+    });
+
+    // Restore last note if page reloads mid-session
+    (function restoreSavedNote() {
+      const savedNote = localStorage.getItem(STORAGE_KEY_NOTE);
+      const savedMeta = localStorage.getItem(STORAGE_KEY_META);
+      if (savedNote && savedMeta) {
+        try {
+          showOutput(savedNote, JSON.parse(savedMeta));
+        } catch (_) {
+          localStorage.removeItem(STORAGE_KEY_NOTE);
+        }
+      }
+    })();
+
+    // Register Service Worker for PWA install & offline support
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(err => {
+          console.error('Service Worker registration failed:', err);
+        });
+      });
+    }
+  </script>
+</body>
+</html>
